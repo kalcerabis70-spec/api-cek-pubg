@@ -25,46 +25,17 @@ export default async function handler(req, res) {
   ];
 
   try {
-    for (const path of paths) {
-      const url = `https://cekid.kuropedia.id${path}?id=${encodeURIComponent(cleanId)}`;
-      const response = await fetch(url, { headers });
-      const text = await response.text();
+    const results = await Promise.all(
+      paths.map(async (path) => {
+        const url = `https://cekid.kuropedia.id${path}?id=${encodeURIComponent(cleanId)}`;
+        const r = await fetch(url, { headers });
+        const text = await r.text();
+        return { path, status: r.status, body: text };
+      })
+    );
 
-      let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        continue;
-      }
-
-      const nickname =
-        parsed?.nickname ||
-        parsed?.username ||
-        parsed?.name ||
-        parsed?.data?.nickname ||
-        parsed?.data?.username ||
-        parsed?.data?.name;
-
-      if (nickname) {
-        return res.status(200).json({
-          status: true,
-          nickname: String(nickname),
-          data: {
-            username: String(nickname),
-            user_id: cleanId
-          }
-        });
-      }
-    }
-
-    return res.status(200).json({
-      status: false,
-      message: 'Nickname PUBG Global tidak ditemukan atau endpoint sedang gangguan'
-    });
+    return res.status(200).json({ results });
   } catch (error) {
-    return res.status(500).json({
-      status: false,
-      message: 'Gagal terhubung ke server checker'
-    });
+    return res.status(500).json({ status: false, message: error.message });
   }
 }
