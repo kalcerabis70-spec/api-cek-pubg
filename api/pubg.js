@@ -12,42 +12,16 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Tembak ke endpoint Codashop region Singapura (mendukung akun PUBG Global)
-    const bodyData = new URLSearchParams({
-      'voucherPricePoint.id': '19505',
-      'voucherPricePoint.price': '1.49',
-      'voucherPricePoint.variablePrice': '0',
-      'user.userId': id,
-      'user.zoneId': '',
-      'voucherTypeName': 'PUBG_MOBILE',
-      'shopLang': 'en_SG'
-    });
-
-    const response = await fetch('https://order-sg.codashop.com/initPayment.action', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Origin': 'https://www.codashop.com',
-        'Referer': 'https://www.codashop.com/',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-      },
-      body: bodyData.toString()
-    });
-
+    // Menggunakan endpoint publik checker game (mendukung PUBG Global)
+    const response = await fetch(`https://api.isan.eu.org/nickname/pubgm?id=${encodeURIComponent(id)}`);
     const result = await response.json();
 
-    // Ambil nickname dari hasil konfirmasi Codashop
-    const nickname =
-      result?.confirmationFields?.username ||
-      result?.confirmationFields?.roles?.[0]?.role;
-
-    if (nickname) {
-      const cleanName = decodeURIComponent(nickname.replace(/\+/g, ' '));
+    if (result && result.success && result.name) {
       return res.status(200).json({
         status: true,
-        nickname: cleanName,
+        nickname: result.name,
         data: {
-          username: cleanName,
+          username: result.name,
           user_id: id
         }
       });
@@ -61,7 +35,7 @@ export default async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       status: false,
-      message: 'Gagal terhubung ke server checker'
+      message: 'Server checker sedang sibuk'
     });
   }
 }
