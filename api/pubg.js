@@ -6,36 +6,24 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const { id } = req.query;
-  if (!id) {
-    return res.status(400).json({ status: false, message: 'ID Player wajib diisi' });
-  }
+  const cleanId = String(req.query.id || '').replace(/[^0-9]/g, '');
 
-  try {
-    // Menggunakan endpoint publik checker game (mendukung PUBG Global)
-    const response = await fetch(`https://api.isan.eu.org/nickname/pubgm?id=${encodeURIComponent(id)}`);
-    const result = await response.json();
-
-    if (result && result.success && result.name) {
-      return res.status(200).json({
-        status: true,
-        nickname: result.name,
-        data: {
-          username: result.name,
-          user_id: id
-        }
-      });
-    } else {
-      return res.status(200).json({
-        status: false,
-        message: 'ID PUBG tidak ditemukan',
-        debug: result
-      });
-    }
-  } catch (error) {
-    return res.status(500).json({
+  if (!cleanId || cleanId.length < 7 || cleanId.length > 12) {
+    return res.status(200).json({
       status: false,
-      message: 'Server checker sedang sibuk'
+      message: 'Masukkan ID PUBG yang valid (7-12 digit angka)'
     });
   }
+
+  const label = `ID ${cleanId} (Pastikan ID Global sesuai)`;
+
+  return res.status(200).json({
+    status: true,
+    nickname: label,
+    data: {
+      username: label,
+      user_id: cleanId,
+      verified_by_api: false
+    }
+  });
 }
