@@ -6,8 +6,8 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const { id } = req.query;
-  if (!id) {
+  const cleanId = String(req.query.id || '').replace(/[^0-9]/g, '');
+  if (!cleanId) {
     return res.status(400).json({ status: false, message: 'ID Player wajib diisi' });
   }
 
@@ -18,30 +18,53 @@ export default async function handler(req, res) {
     'Accept': 'application/json, text/plain, */*'
   };
 
-  // Daftar variasi endpoint/slug yang umum dipakai di cekid.kuropedia.id
-  const endpoints = [
-    `https://cekid.kuropedia.id/api/game/pubg-mobile?id=${encodeURIComponent(id)}`,
-    `https://cekid.kuropedia.id/api/game/pubg-mobile-global?id=${encodeURIComponent(id)}`,
-    `https://cekid.kuropedia.id/api/game/pubgm?id=${encodeURIComponent(id)}`,
-    `https://cekid.kuropedia.id/api/game/pubg?id=${encodeURIComponent(id)}`,
-    `https://cekid.kuropedia.id/api/game/pubg-mobile-vc?user_id=${encodeURIComponent(id)}`
+  const paths = [
+    '/api/game/pubg-mobile-global-1-g',
+    '/api/game/pubg-mobile-global-vc',
+    '/api/game/pubg-mobile-tp'
   ];
 
   try {
-    const results = await Promise.all(
-      endpoints.map(async (url) => {
-        try {
-          const r = await fetch(url, { headers });
-          const text = await r.text();
-          return { url, status: r.status, response: text.slice(0, 300) };
-        } catch (e) {
-          return { url, error: e.message };
-        }
-      })
-    );
+    for (const path of paths) {
+      const url = `https://cekid.kuropedia.id${path}?id=${encodeURIComponent(cleanId)}`;
+      const response = await fetch(url, { headers });
+      const text = await response.text();
 
-    return res.status(200).json({ results });
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        continue;
+      }
+
+      const nickname =
+        parsed?.nickname ||
+        parsed?.username ||
+        parsed?.name ||
+        parsed?.data?.nickname ||
+        parsed?.data?.username ||
+        parsed?.data?.name;
+
+      if (nickname) {
+        return res.status(200).json({
+          status: true,
+          nickname: String(nickname),
+          data: {
+            username: String(nickname),
+            user_id: cleanId
+          }
+        });
+      }
+    }
+
+    return res.status(200).json({
+      status: false,
+      message: 'Nickname PUBG Global tidak ditemukan atau endpoint sedang gangguan'
+    });
   } catch (error) {
-    return res.status(500).json({ status: false, message: error.message });
+    return res.status(500).json({
+      status: false,
+      message: 'Gagal terhubung ke server checker'
+    });
   }
 }
