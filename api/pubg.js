@@ -18,33 +18,30 @@ export default async function handler(req, res) {
     'Accept': 'application/json, text/plain, */*'
   };
 
+  // Daftar variasi endpoint/slug yang umum dipakai di cekid.kuropedia.id
+  const endpoints = [
+    `https://cekid.kuropedia.id/api/game/pubg-mobile?id=${encodeURIComponent(id)}`,
+    `https://cekid.kuropedia.id/api/game/pubg-mobile-global?id=${encodeURIComponent(id)}`,
+    `https://cekid.kuropedia.id/api/game/pubgm?id=${encodeURIComponent(id)}`,
+    `https://cekid.kuropedia.id/api/game/pubg?id=${encodeURIComponent(id)}`,
+    `https://cekid.kuropedia.id/api/game/pubg-mobile-vc?user_id=${encodeURIComponent(id)}`
+  ];
+
   try {
-    // Tes 1: Kirim sebagai GET query (?id=...)
-    const getRes = await fetch(`https://cekid.kuropedia.id/api/game/pubg-mobile-vc?id=${encodeURIComponent(id)}`, {
-      method: 'GET',
-      headers
-    });
-    const getText = await getRes.text();
+    const results = await Promise.all(
+      endpoints.map(async (url) => {
+        try {
+          const r = await fetch(url, { headers });
+          const text = await r.text();
+          return { url, status: r.status, response: text.slice(0, 300) };
+        } catch (e) {
+          return { url, error: e.message };
+        }
+      })
+    );
 
-    // Tes 2: Kirim sebagai POST form-urlencoded (id=...)
-    const postRes = await fetch('https://cekid.kuropedia.id/api/game/pubg-mobile-vc', {
-      method: 'POST',
-      headers: {
-        ...headers,
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: new URLSearchParams({ id }).toString()
-    });
-    const postText = await postRes.text();
-
-    return res.status(200).json({
-      get_test: { status: getRes.status, body: getText.slice(0, 500) },
-      post_test: { status: postRes.status, body: postText.slice(0, 500) }
-    });
+    return res.status(200).json({ results });
   } catch (error) {
-    return res.status(500).json({
-      status: false,
-      message: error.message
-    });
+    return res.status(500).json({ status: false, message: error.message });
   }
 }
